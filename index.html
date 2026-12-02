@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Змейки">
-<title>Змейки вдвоём</title>
+<meta name="apple-mobile-web-app-title" content="Дуэль">
+<title>Дуэль на скорость</title>
 <style>
-  :root { --bg:#10161d; --line:#2c3a4a; --text:#e8eef5; --muted:#93a4b7; }
+  :root { --bg:#10161d; --line:#2c3a4a; --text:#e8eef5; --muted:#93a4b7; --acc:#5ad15a; }
   * { box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
   [hidden] { display:none !important; }
   html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font:17px/1.4 -apple-system,system-ui,sans-serif; }
@@ -17,29 +17,34 @@
     padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom)); }
   #menu { justify-content:center; text-align:center; }
   h1 { margin:0; font-size:30px; }
+  h2 { margin:0; font-size:26px; overflow-wrap:anywhere; }
   p { margin:0; color:var(--muted); max-width:340px; }
-  button, input { font:600 18px -apple-system,system-ui,sans-serif; border-radius:12px; border:0; padding:14px; width:100%; max-width:320px; }
-  button { background:#5ad15a; color:#0b1a0b; }
+  button, input { font:600 18px -apple-system,system-ui,sans-serif; border-radius:12px; border:0; padding:14px; width:100%; max-width:320px; touch-action:manipulation; }
+  button { background:var(--acc); color:#0b1a0b; }
   button.alt { background:var(--line); color:var(--text); }
   button:disabled { opacity:.45; }
   input { background:#0b1016; color:var(--text); border:1px solid var(--line); text-align:center; letter-spacing:6px; -webkit-user-select:text; user-select:text; }
   #status { min-height:48px; color:#ffd180; }
-  #top { width:100%; max-width:420px; display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+  #top { width:100%; max-width:420px; display:flex; justify-content:space-between; align-items:center; font-weight:700; gap:8px; }
   #top button { width:auto; padding:6px 12px; font-size:15px; }
-  #field { flex:1; min-height:0; width:100%; position:relative; display:flex; align-items:center; justify-content:center; }
-  canvas { max-width:100%; max-height:100%; border:2px solid var(--line); border-radius:8px; background:#0b1016; }
-  #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; padding:20px; text-shadow:0 2px 8px #000; pointer-events:none; }
-  #overlay strong { font-size:34px; }
-  #overlay button { pointer-events:auto; text-shadow:none; }
-  #overlay p { color:var(--text); }
-  #pad { display:grid; grid-template-columns:repeat(3,minmax(0,92px)); gap:8px; justify-content:center; width:100%; }
-  #pad button { padding:0; height:54px; touch-action:none; }
+  #stage { flex:1; min-height:0; width:100%; max-width:420px; display:flex; align-items:center; justify-content:center; text-align:center; }
+  .view { display:flex; flex-direction:column; align-items:center; gap:14px; width:100%; }
+  .big { font-size:64px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  #reactBox { width:100%; height:48vh; border-radius:24px; display:flex; align-items:center; justify-content:center; font-size:38px; font-weight:800; padding:12px; transition:background .08s; }
+  #reactBox.red { background:#b71c1c; } #reactBox.green { background:#2e9e4f; } #reactBox.blue { background:#2a6fdb; }
+  #tapBtn { width:min(66vw,260px); height:min(66vw,260px); max-width:none; border-radius:50%; font-size:34px; font-weight:800; box-shadow:0 8px 0 #2f7a2f; }
+  #tapBtn:active { transform:translateY(6px); box-shadow:0 2px 0 #2f7a2f; }
+  #mOpts { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; max-width:340px; }
+  #mOpts button { font-size:30px; padding:22px 0; max-width:none; }
+  #mMsg { min-height:24px; color:#ff8a80; font-weight:700; }
+  .row { width:100%; max-width:320px; display:flex; justify-content:space-between; font-size:22px; padding:10px 14px; border-radius:12px; background:#1a232e; }
+  .win { color:var(--acc); }
 </style>
 </head>
 <body>
 <section id="menu">
-  <h1>Змейки вдвоём</h1>
-  <p>Один создаёт игру и сообщает код, второй вводит его у себя.</p>
+  <h1>Дуэль на скорость</h1>
+  <p>Соревнование двух игроков: реакция, тап-гонка и быстрый счёт. Один создаёт игру и сообщает код, второй вводит его у себя.</p>
   <button id="create">Создать игру</button>
   <input id="codeInput" maxlength="5" inputmode="numeric" placeholder="КОД" aria-label="Код игры">
   <button id="join" class="alt">Подключиться</button>
@@ -48,19 +53,34 @@
 
 <section id="game" hidden>
   <div id="top"><span id="score"></span><button id="exit" class="alt">Выйти</button></div>
-  <div id="field">
-    <canvas id="canvas" width="480" height="600"></canvas>
-    <div id="overlay">
-      <strong id="title"></strong>
-      <p id="hint"></p>
-      <button id="start">Начать раунд</button>
+  <div id="stage">
+    <div class="view" id="vLobby">
+      <h2 id="lTitle"></h2><p id="lHint"></p>
+      <button id="start">Начать матч</button>
     </div>
-  </div>
-  <div id="pad">
-    <span></span><button class="alt" data-dir="up" aria-label="Вверх">▲</button><span></span>
-    <button class="alt" data-dir="left" aria-label="Влево">◀</button>
-    <button class="alt" data-dir="down" aria-label="Вниз">▼</button>
-    <button class="alt" data-dir="right" aria-label="Вправо">▶</button>
+    <div class="view" id="vIntro" hidden>
+      <h2 id="iTitle"></h2><p id="iRule"></p><div class="big" id="iCount"></div>
+    </div>
+    <div class="view" id="vReact" hidden>
+      <p id="reactInfo"></p><div id="reactBox"></div>
+    </div>
+    <div class="view" id="vTap" hidden>
+      <div class="big" id="tapTime"></div><div class="big" id="tapCount"></div>
+      <button id="tapBtn">ТАП</button>
+    </div>
+    <div class="view" id="vMath" hidden>
+      <p id="mProg"></p><div class="big" id="mQ" style="font-size:48px"></div><div id="mMsg"></div>
+      <div id="mOpts"><button class="alt" data-i="0"></button><button class="alt" data-i="1"></button><button class="alt" data-i="2"></button><button class="alt" data-i="3"></button></div>
+    </div>
+    <div class="view" id="vWait" hidden>
+      <h2>Готово!</h2><p id="wMine"></p><p>Ждём соперника…</p>
+    </div>
+    <div class="view" id="vResult" hidden>
+      <p id="rTitle"></p>
+      <div class="row"><span>Вы</span><b id="rMe"></b></div>
+      <div class="row"><span>Друг</span><b id="rFriend"></b></div>
+      <h2 id="rVerdict"></h2><p id="rScore"></p>
+    </div>
   </div>
 </section>
 
@@ -69,60 +89,209 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const W = 24, H = 30, TICK = 140, APPLES = 3, PREFIX = 'zmeiki-vdvoem-';
-const DIRS = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
-const OPPOSITE = { up:'down', down:'up', left:'right', right:'left' };
-const COLORS = ['#5ad15a', '#4aa8ff'];
+const PREFIX = 'duel-na-skorost-';
+const ROUNDS = [
+  { name:'Реакция', low:true, fmt:v => v + ' мс',
+    rule:'Тапайте по экрану, как только он станет зелёным. Раньше времени — штраф 1 секунда. Три попытки, считается среднее время.' },
+  { name:'Тап-гонка', low:false, fmt:v => v + ' нажатий',
+    rule:'Жмите на кнопку как можно быстрее все 10 секунд. Больше нажатий — лучше.' },
+  { name:'Быстрый счёт', low:true, fmt:v => (v / 1000).toFixed(1) + ' с',
+    rule:'Решите 5 примеров, выбирая ответ. Ошибка — плюс 3 секунды. Меньше время — лучше.' },
+];
+const VIEWS = ['vLobby', 'vIntro', 'vReact', 'vTap', 'vMath', 'vWait', 'vResult'];
+const view = id => { for (const v of VIEWS) $(v).hidden = v !== id; };
+const num = (x, a, b, d) => { x = Number(x); return Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d; };
 
-// ---------- Правила (считаются на телефоне создателя игры) ----------
-function createSnake(i) {
-  const [x, y, dir] = i ? [18, 22, 'up'] : [5, 7, 'down'];
-  const dy = DIRS[dir][1];
-  return { body:[0,1,2].map(n => [x, y - dy * n]), dir, turns:[], grow:0, alive:true };
-}
-function turn(s, dir) {
-  if (!s || typeof dir !== 'string' || !Object.hasOwn(DIRS, dir) || s.turns.length >= 2) return;
-  const last = s.turns.length ? s.turns[s.turns.length - 1] : s.dir;
-  if (dir !== last && dir !== OPPOSITE[last]) s.turns.push(dir);
-}
-function placeApples(snakes, apples) {
-  const used = new Set([...snakes.flatMap(s => s.body), ...apples].map(([x, y]) => y * W + x));
-  const free = [...Array(W * H).keys()].filter(i => !used.has(i));
-  while (apples.length < APPLES && free.length) {
-    const [i] = free.splice(Math.floor(Math.random() * free.length), 1);
-    apples.push([i % W, Math.floor(i / W)]);
-  }
-}
-function step(snakes, apples) {
-  for (const s of snakes) {
-    if (s.turns.length) s.dir = s.turns.shift();
-    const head = [s.body[0][0] + DIRS[s.dir][0], s.body[0][1] + DIRS[s.dir][1]];
-    s.body.unshift(head);
-    const a = apples.findIndex(p => p[0] === head[0] && p[1] === head[1]);
-    if (a >= 0) { apples.splice(a, 1); s.grow++; }
-    if (s.grow) s.grow--; else s.body.pop();
-  }
-  const dead = snakes.filter(s => {
-    const [x, y] = s.body[0];
-    return x < 0 || y < 0 || x >= W || y >= H ||
-      snakes.some(o => o.body.some((c, i) => !(o === s && i === 0) && c[0] === x && c[1] === y));
-  });
-  for (const s of dead) s.alive = false;
-  placeApples(snakes, apples);
-}
-
-// ---------- Связь ----------
-let peer = null, conn = null, isHost = false, code = '', lastSeen = 0, wakeLock = null, timeout = null;
-let state, snakes = [], timer = null;
-const fresh = () => ({ phase:'lobby', count:0, winner:null, score:[0,0], apples:[], bodies:[[],[]] });
+// ---------- Состояние ----------
+let peer = null, conn = null, isHost = false, code = '', lastSeen = 0, wakeLock = null, timeout = null, wd = null;
+let mode = 'idle', gen = 0, timers = [], onReact = null, onAnswer = null, taps = 0;
+let matchActive = false, roundOpen = false, curN = 0, res = [null, null], pts = [0, 0], wins = [0, 0];
+let lobbyInfo = {};
+const me = () => isHost ? 0 : 1;
 const linked = () => Boolean(conn && conn.open && Date.now() - lastSeen < 5000);
 const send = msg => { if (conn && conn.open) conn.send(msg); };
 
+// Таймеры раунда: stopRound отменяет все сразу, чтобы старый раунд не вмешался в новый.
+function later(fn, ms) { const g = gen; const id = setTimeout(() => { if (g === gen) fn(); }, ms); timers.push(id); return id; }
+function every(fn, ms) { const g = gen; const id = setInterval(() => { if (g === gen) fn(); }, ms); timers.push(id); return id; }
+function stopRound() { gen++; timers.forEach(id => { clearTimeout(id); clearInterval(id); }); timers = []; onReact = onAnswer = null; mode = 'x'; }
+
+// ---------- Раунды ----------
+function intro(n, go) {
+  view('vIntro'); mode = 'x';
+  $('iTitle').textContent = `Раунд ${n + 1} из 3: ${ROUNDS[n].name}`;
+  $('iRule').textContent = ROUNDS[n].rule;
+  let c = n ? 3 : 6;
+  const tick = () => { if (!c) return go(); $('iCount').textContent = c--; later(tick, 1000); };
+  tick();
+}
+
+function playReact(p, done) {
+  view('vReact');
+  let i = 0, sum = 0, t0 = 0, wait = 0;
+  const box = (cls, text) => { $('reactBox').className = cls; $('reactBox').textContent = text; };
+  const record = (ms, text, cls) => {
+    mode = 'x'; onReact = null; sum += ms; box(cls, text); i++;
+    later(() => i < 3 ? attempt() : done(Math.round(sum / 3)), 1100);
+  };
+  const attempt = () => {
+    const k = i;
+    $('reactInfo').textContent = `Попытка ${k + 1} из 3`;
+    box('red', 'Ждите…'); mode = 'react-red';
+    onReact = () => {
+      if (mode === 'react-red') { clearTimeout(wait); record(1000, 'Рано! +1 с', 'red'); }
+      else if (mode === 'react-green') { const ms = Math.round(performance.now() - t0); record(ms, ms + ' мс', 'blue'); }
+    };
+    wait = later(() => {
+      mode = 'react-green'; t0 = performance.now(); box('green', 'ЖМИ!');
+      later(() => { if (k === i && mode === 'react-green') record(2500, 'Слишком долго', 'red'); }, 2500);
+    }, p.delays[k]);
+  };
+  attempt();
+}
+
+function playTap(p, done) {
+  view('vTap'); taps = 0; mode = 'tap';
+  $('tapCount').textContent = '0';
+  const t0 = performance.now();
+  const upd = () => { $('tapTime').textContent = Math.max(0, 10 - (performance.now() - t0) / 1000).toFixed(1); };
+  upd(); every(upd, 100);
+  later(() => { mode = 'x'; $('tapTime').textContent = '0.0'; done(taps); }, 10000);
+}
+
+// Одинаковые примеры у обоих игроков: их задаёт общее зерно.
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeQuestions(seed) {
+  const r = mulberry(seed), ri = (a, b) => a + Math.floor(r() * (b - a + 1)), qs = [];
+  for (let k = 0; k < 5; k++) {
+    const type = ri(0, 2); let a, b, ans, txt;
+    if (type === 0) { a = ri(12, 89); b = ri(11, 59); ans = a + b; txt = `${a} + ${b}`; }
+    else if (type === 1) { a = ri(40, 99); b = ri(11, 39); ans = a - b; txt = `${a} − ${b}`; }
+    else { a = ri(3, 9); b = ri(3, 9); ans = a * b; txt = `${a} × ${b}`; }
+    const opts = [ans];
+    while (opts.length < 4) { const o = ans + ri(1, 10) * (r() < .5 ? -1 : 1); if (o > 0 && !opts.includes(o)) opts.push(o); }
+    for (let j = 3; j > 0; j--) { const m = ri(0, j); [opts[j], opts[m]] = [opts[m], opts[j]]; }
+    qs.push({ txt, ans, opts });
+  }
+  return qs;
+}
+function playMath(p, done) {
+  view('vMath');
+  const qs = makeQuestions(p.seed), buttons = document.querySelectorAll('#mOpts button');
+  let k = 0, pen = 0; const t0 = performance.now(); mode = 'math';
+  const show = () => {
+    $('mProg').textContent = `Пример ${k + 1} из 5`;
+    $('mQ').textContent = qs[k].txt + ' = ?';
+    buttons.forEach((b, i) => b.textContent = qs[k].opts[i]);
+  };
+  onAnswer = i => {
+    if (mode !== 'math') return;
+    const bad = qs[k].opts[i] !== qs[k].ans;
+    if (bad) pen += 3000;
+    $('mMsg').textContent = bad ? 'Ошибка! +3 секунды' : '';
+    if (++k >= 5) { mode = 'x'; onAnswer = null; done(Math.round(performance.now() - t0 + pen)); } else show();
+  };
+  $('mMsg').textContent = ''; show();
+}
+const GAMES = [playReact, playTap, playMath];
+
+function playRound(n, p) {
+  stopRound(); curN = n;
+  intro(n, () => GAMES[n](p, v => finishLocal(n, v)));
+}
+function finishLocal(n, v) {
+  mode = 'x';
+  $('wMine').textContent = 'Ваш результат: ' + ROUNDS[n].fmt(v);
+  view('vWait');
+  if (isHost) { if (roundOpen && res[0] === null) recvRes(0, v); } else send({ type:'res', n, v });
+}
+
+// ---------- Ход матча (ведёт создатель игры) ----------
+function startMatch() {
+  if (!isHost || matchActive || !linked()) return;
+  matchActive = true; pts = [0, 0]; beginRound(0);
+}
+function beginRound(n) {
+  res = [null, null]; roundOpen = true;
+  const p = { seed:crypto.getRandomValues(new Uint32Array(1))[0], delays:[0, 1, 2].map(() => 1500 + Math.floor(Math.random() * 2500)) };
+  send({ type:'round', n, p });
+  playRound(n, p);
+}
+function recvRes(i, v) {
+  res[i] = v;
+  if (res[0] !== null && res[1] !== null) finishRound();
+}
+function finishRound() {
+  roundOpen = false;
+  const n = curN, [a, b] = res, cmp = ROUNDS[n].low ? a - b : b - a;
+  const w = cmp === 0 ? -1 : cmp < 0 ? 0 : 1;
+  if (w >= 0) pts[w]++;
+  const out = { type:'out', n, v:[a, b], w, pts:[...pts] };
+  send(out); showOut(out);
+  later(() => n < 2 ? beginRound(n + 1) : finishMatch(), 5000);
+}
+function finishMatch() {
+  matchActive = false;
+  const w = pts[0] === pts[1] ? -1 : pts[0] > pts[1] ? 0 : 1;
+  if (w >= 0) wins[w]++;
+  const m = { type:'final', pts:[...pts], w, wins:[...wins] };
+  send(m); showFinal(m);
+}
+function abortMatch(text) {
+  stopRound(); matchActive = false; roundOpen = false;
+  lobbyInfo = { title:'Матч прерван', hint:text, btn:'Начать заново' };
+  mode = 'lobby'; view('vLobby'); renderLobby();
+}
+
+// ---------- Экраны ----------
+function showOut(m) {
+  const i = me(), n = m.n, fmt = ROUNDS[n].fmt;
+  mode = 'x'; view('vResult');
+  $('rTitle').textContent = `Раунд ${n + 1} из 3: ${ROUNDS[n].name}`;
+  $('rMe').textContent = fmt(m.v[i]); $('rFriend').textContent = fmt(m.v[1 - i]);
+  $('rVerdict').textContent = m.w < 0 ? 'Ничья в раунде' : m.w === i ? 'Раунд ваш!' : 'Раунд за другом';
+  $('rVerdict').className = m.w === i ? 'win' : '';
+  $('rScore').textContent = `Очки матча: вы ${m.pts[i]} : ${m.pts[1 - i]} друг` + (n < 2 ? '. Следующий раунд сейчас начнётся.' : '');
+}
+function showFinal(m) {
+  const i = me(); wins = m.wins; updateTop();
+  lobbyInfo = { title: m.w < 0 ? 'Ничья в матче' : m.w === i ? 'Вы выиграли матч! 🏆' : 'Матч выиграл друг',
+    hint:`Раунды: вы ${m.pts[i]} : ${m.pts[1 - i]} друг`, btn:'Реванш' };
+  mode = 'lobby'; view('vLobby'); renderLobby();
+}
+function renderLobby() {
+  const ok = linked(); let t, h;
+  if (!ok) {
+    t = isHost ? 'Код: ' + code : 'Нет связи';
+    h = isHost ? 'Сообщите код другу. Если уходили в другое приложение, вернитесь сюда и подождите несколько секунд.' : 'Ждём телефон друга. Игра должна быть открыта у него на экране.';
+  } else {
+    t = lobbyInfo.title || 'Друг на связи';
+    h = lobbyInfo.hint || 'Три раунда: реакция, тап-гонка и счёт. Побеждает тот, кто выиграет больше раундов. Начать может любой из вас.';
+  }
+  $('lTitle').textContent = t; $('lHint').textContent = h;
+  $('start').textContent = lobbyInfo.btn || 'Начать матч'; $('start').hidden = !ok;
+}
+function updateTop() { $('score').textContent = `Матчи: вы ${wins[me()]} : ${wins[1 - me()]} друг`; }
+
+function showGame() {
+  $('menu').hidden = true; $('game').hidden = false;
+  mode = 'lobby'; lobbyInfo = {}; view('vLobby'); renderLobby(); updateTop(); keepAwake();
+  clearInterval(wd);
+  wd = setInterval(() => {
+    send({ type:'ping' });
+    if (isHost && matchActive && !linked()) abortMatch('Связь с другом прервалась.');
+    else if (!isHost && Date.now() - lastSeen > 10000) reset('Связь прервалась. Введите код и подключитесь снова.');
+    else if (mode === 'lobby') renderLobby();
+  }, 1000);
+}
+async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+
+// ---------- Связь ----------
 function status(text) { $('status').textContent = text; }
 function busy(on) { $('create').disabled = $('join').disabled = on; }
 
 function reset(message = '') {
-  clearInterval(timer); clearTimeout(timeout);
+  clearTimeout(timeout); clearInterval(wd); stopRound(); mode = 'idle'; matchActive = roundOpen = false;
   const old = peer; peer = conn = null;
   if (old) old.destroy();
   $('game').hidden = true; $('menu').hidden = false;
@@ -145,23 +314,23 @@ function newPeer(id) {
 
 function create() {
   if (!window.Peer) return status('Не загрузилась сетевая библиотека. Проверьте интернет и обновите страницу.');
-  reset(); busy(true); isHost = true; snakes = []; state = fresh();
+  reset(); busy(true); isHost = true; wins = [0, 0];
   code = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
   status('Создаём игру…');
   const p = peer = newPeer(PREFIX + code);
-  p.on('open', () => { if (p === peer) { showGame(); startLoop(); } });
+  p.on('open', () => { if (p === peer) showGame(); });
   p.on('connection', c => {
     if (linked()) return c.on('open', () => { c.send({ type:'full' }); setTimeout(() => c.close(), 500); });
     c.on('open', () => {
       if (conn) conn.close();
       conn = c; lastSeen = Date.now();
-      clearInterval(timer); snakes = []; state = fresh(); startLoop();
+      stopRound(); matchActive = roundOpen = false; lobbyInfo = {}; mode = 'lobby'; view('vLobby'); renderLobby();
     });
     c.on('data', m => {
-      if (c !== conn || !m) return;
+      if (c !== conn || !m || typeof m !== 'object') return;
       lastSeen = Date.now();
-      if (m.type === 'turn' && state.phase !== 'lobby') turn(snakes[1], m.dir);
-      if (m.type === 'start') startRound();
+      if (m.type === 'start') startMatch();
+      if (m.type === 'res' && roundOpen && m.n === curN && res[1] === null && typeof m.v === 'number' && Number.isFinite(m.v)) recvRes(1, m.v);
     });
   });
 }
@@ -170,114 +339,38 @@ function join() {
   const wanted = $('codeInput').value.trim();
   if (!/^\d{5}$/.test(wanted)) return status('Введите код из 5 цифр.');
   if (!window.Peer) return status('Не загрузилась сетевая библиотека. Проверьте интернет и обновите страницу.');
-  reset(); busy(true); isHost = false; state = fresh(); code = wanted;
+  reset(); busy(true); isHost = false; wins = [0, 0]; code = wanted;
   status('Подключаемся…');
   const p = peer = newPeer();
   timeout = setTimeout(() => reset('Не получилось соединиться. Подключите оба телефона к одной сети Wi-Fi и попробуйте снова.'), 15000);
   p.on('open', () => {
     if (p !== peer || conn) return;
     const c = conn = p.connect(PREFIX + code, { reliable:true, serialization:'json' });
-    c.on('open', () => {
-      clearTimeout(timeout); lastSeen = Date.now(); showGame();
-      timer = setInterval(() => { send({ type:'ping' }); draw(); }, 1000);
-    });
+    c.on('open', () => { clearTimeout(timeout); lastSeen = Date.now(); showGame(); });
     c.on('data', m => {
-      if (c !== conn || !m) return;
+      if (c !== conn || !m || typeof m !== 'object') return;
       lastSeen = Date.now();
       if (m.type === 'full') return reset('В этой игре уже двое.');
-      if (m.type === 'state') { state = m.state; draw(); }
+      if (m.type === 'round' && Number.isInteger(m.n) && m.n >= 0 && m.n < 3) {
+        const q = m.p || {};
+        playRound(m.n, { seed:num(q.seed, 0, 4294967295, 1), delays:[0, 1, 2].map(i => num(q.delays && q.delays[i], 1000, 4000, 2000)) });
+      }
+      if (m.type === 'out' && ROUNDS[m.n] && Array.isArray(m.v) && Array.isArray(m.pts)) { stopRound(); showOut(m); }
+      if (m.type === 'final' && Array.isArray(m.pts) && Array.isArray(m.wins)) { stopRound(); showFinal(m); }
     });
     c.on('close', () => { if (c === conn) reset('Связь прервалась. Введите код и подключитесь снова.'); });
   });
 }
 
-// ---------- Ход игры у создателя ----------
-let startsAt = 0, lastSent = 0;
-function startLoop() { timer = setInterval(hostTick, TICK); hostTick(); }
-function startRound() {
-  if (!isHost || state.phase !== 'lobby' || !linked()) return;
-  snakes = [createSnake(0), createSnake(1)];
-  state.apples = []; placeApples(snakes, state.apples);
-  state.phase = 'countdown'; state.winner = null; startsAt = Date.now() + 3000;
-}
-function hostTick() {
-  if (state.phase !== 'lobby' && !linked()) state.phase = 'lobby'; // друг пропал — раунд не засчитываем
-  if (state.phase === 'countdown') {
-    state.count = Math.max(1, Math.ceil((startsAt - Date.now()) / 1000));
-    if (Date.now() >= startsAt) state.phase = 'play';
-  } else if (state.phase === 'play') {
-    step(snakes, state.apples);
-    const [a, b] = snakes;
-    if (!a.alive || !b.alive) {
-      state.phase = 'lobby';
-      state.winner = a.alive ? 0 : b.alive ? 1 : -1;
-      if (state.winner >= 0) state.score[state.winner]++;
-    }
-  }
-  state.bodies = snakes.map(s => s.body);
-  // В паузе достаточно редких сообщений.
-  if (state.phase !== 'lobby' || Date.now() - lastSent > 500) { send({ type:'state', state }); lastSent = Date.now(); }
-  draw();
-}
-
-// ---------- Экран ----------
-function showGame() {
-  $('menu').hidden = true; $('game').hidden = false;
-  document.activeElement.blur(); keepAwake(); draw();
-}
-async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
-
-const ctx = $('canvas').getContext('2d');
-function draw() {
-  const me = isHost ? 0 : 1, cell = 480 / W;
-  ctx.clearRect(0, 0, 480, 600);
-  ctx.fillStyle = '#ff5252';
-  for (const [x, y] of state.apples) { ctx.beginPath(); ctx.arc((x+.5)*cell, (y+.5)*cell, cell*.4, 0, 7); ctx.fill(); }
-  state.bodies.forEach((body, n) => body.forEach(([x, y], i) => {
-    ctx.fillStyle = COLORS[n]; ctx.globalAlpha = i ? .7 : 1;
-    ctx.fillRect(x*cell+1, y*cell+1, cell-2, cell-2);
-  }));
-  ctx.globalAlpha = 1;
-  if (state.phase === 'countdown' && state.bodies[me].length) {
-    const [x, y] = state.bodies[me][0];
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('ВЫ', (x+.5)*cell, me ? (y+4.6)*cell : (y-3)*cell);
-  }
-  $('score').textContent = `Вы ${state.score[me]} : ${state.score[1-me]} Друг`;
-  $('score').style.color = COLORS[me];
-
-  const ok = linked();
-  let title = '', hint = '';
-  if (!ok) {
-    title = isHost ? 'Код: ' + code : 'Нет связи';
-    hint = isHost ? 'Сообщите код другу. Если уходили в другое приложение, вернитесь сюда и подождите несколько секунд.' : 'Ждём телефон друга. Игра должна быть открыта у него на экране.';
-  } else if (state.phase === 'countdown') title = String(state.count);
-  else if (state.phase === 'lobby') {
-    title = state.winner === null ? 'Друг на связи' : state.winner < 0 ? 'Ничья' : state.winner === me ? 'Вы победили!' : 'Победил друг';
-    hint = 'Управляйте кнопками или свайпами.';
-  }
-  $('title').textContent = title; $('hint').textContent = hint;
-  $('start').hidden = !(ok && state.phase === 'lobby');
-}
-
-function steer(dir) { if (isHost) turn(snakes[0], state.phase === 'lobby' ? null : dir); else send({ type:'turn', dir }); }
+// ---------- Управление ----------
 $('create').onclick = create;
 $('join').onclick = join;
 $('exit').onclick = () => reset();
-$('start').onclick = () => isHost ? startRound() : send({ type:'start' });
-for (const b of document.querySelectorAll('[data-dir]'))
-  b.addEventListener('pointerdown', e => { e.preventDefault(); steer(b.dataset.dir); });
-let touch = null;
-$('field').addEventListener('pointerdown', e => touch = [e.clientX, e.clientY]);
-$('field').addEventListener('pointermove', e => {
-  if (!touch) return;
-  const dx = e.clientX - touch[0], dy = e.clientY - touch[1];
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
-  steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
-  touch = [e.clientX, e.clientY];
-});
-addEventListener('pointerup', () => touch = null);
-addEventListener('pointercancel', () => touch = null);
+$('start').onclick = () => isHost ? startMatch() : send({ type:'start' });
+$('reactBox').addEventListener('pointerdown', e => { e.preventDefault(); if (onReact) onReact(); });
+$('tapBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (mode === 'tap') $('tapCount').textContent = ++taps; });
+for (const b of document.querySelectorAll('#mOpts button'))
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (onAnswer) onAnswer(Number(b.dataset.i)); });
 // iPhone замораживает свёрнутую страницу: после возвращения восстанавливаем связь с посредником.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !peer) return;
